@@ -70,7 +70,7 @@ CLAUDE.md / nextjs-to-oracle.md の方針に沿った Next.js サンプルアプ
 
 ## 動作確認
 
-ローカルマシンに Node.js が入っていないため `npm install` / `npm run dev` / `npm run typecheck` は **未実施**。コードレビューレベルでの確認のみ:
+ローカルマシンに Node.js が入っていないため `pnpm install` / `pnpm dev` / `pnpm typecheck` は **未実施**。コードレビューレベルでの確認のみ:
 
 - TypeScript 型は手動検証で問題ないと判断 (oracledb の `outFormat` キャスト周りに注意)
 - 環境変数のフォールバック順序は CLAUDE.md / nextjs-to-oracle.md と整合
@@ -78,14 +78,14 @@ CLAUDE.md / nextjs-to-oracle.md の方針に沿った Next.js サンプルアプ
 
 ユーザー側で以下を確認してほしい:
 
-1. `npm install` がエラー無く完了すること
-2. `npm run typecheck` が通ること
-3. `.env.local` に `MOCK_MODE=1` を書いた状態で `npm run dev` → `http://localhost:3000/` を開き、ヘッダー右に「ユーザー: dummy-user」、ホーム画面に `2026-05-20T12:00:00.000Z (mock)` が表示されること
+1. `corepack enable` 済みで `pnpm install` がエラー無く完了すること (`pnpm-lock.yaml` が生成される)
+2. `pnpm typecheck` が通ること
+3. `.env.local` に `MOCK_MODE=1` を書いた状態で `pnpm dev` → `http://localhost:3000/` を開き、ヘッダー右に「ユーザー: dummy-user」、ホーム画面に `2026-05-20T12:00:00.000Z (mock)` が表示されること
 4. `MOCK_MODE=` (空) にして `curl -H 'X-Remote-User: alice' http://localhost:3000/` で alice が表示されること (Oracle 接続情報未設定の場合 SYSDATE は「取得失敗」になる想定)
 
 ## 残課題・申し送り事項
 
-- Node.js / Oracle Instant Client 未配備のため本機での実機テストはできていない。ユーザー側で初回 `npm install` + 起動確認をお願いしたい
+- Node.js / Oracle Instant Client 未配備のため本機での実機テストはできていない。ユーザー側で初回 `pnpm install` + 起動確認をお願いしたい
 - 本サンプルは `MOCK_MODE` 環境変数名を新設したが、移植先プロジェクトでは既存の命名 (`AMI_MOCK_USER_DATA` 等) に揃える必要がある場合がある。`src/lib/env.ts` の `isMockMode()` を書き換えれば差し替え可能
 - Apache の `RequestHeader unset X-Remote-User early` 設定は本リポジトリ管理外。本番組込時は必ず設定すること (READMEで案内済み)
 - 本サンプルはリモート未設定のため `git push` 未実施。リモート設定後にユーザーが push する想定
