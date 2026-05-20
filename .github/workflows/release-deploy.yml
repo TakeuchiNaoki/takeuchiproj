@@ -29,9 +29,10 @@ jobs:
       - name: Health check
         run: |
           set -e
+          # basePath が /example のため、ルート / は 404 になる。/example/ を叩く。
           for i in 1 2 3 4 5; do
             sleep 3
-            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then
+            if curl -fsS http://127.0.0.1:3000/example/ > /dev/null; then
               echo "Healthy (attempt $i)"
               exit 0
             fi

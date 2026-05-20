@@ -137,8 +137,9 @@ jobs:
       - name: Health check
         run: |
           sleep 5
+          # basePath が /example のため、ルート / は 404 になる。/example/ を叩く。
           for i in 1 2 3 4 5; do
-            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then
+            if curl -fsS http://127.0.0.1:3000/example/ > /dev/null; then
               echo "Healthy"
               exit 0
             fi
@@ -150,7 +151,7 @@ jobs:
 ```
 
 - `concurrency` で同時実行を抑止 (連続 push 時のレース防止)。`cancel-in-progress: false` にすることで進行中のデプロイを途中停止しない (中途半端な状態を避ける)。
-- Health check は HTTP 200 を 3 秒間隔で最大 5 回確認 (約 15 秒)。`/` は Oracle 接続失敗時も 200 を返す (graceful degradation) ため、HTTP 通信レベルの生存確認として機能する。
+- Health check は HTTP 200 を 3 秒間隔で最大 5 回確認 (約 15 秒)。`/example/` は Oracle 接続失敗時も 200 を返す (graceful degradation) ため、HTTP 通信レベルの生存確認として機能する。
 - 失敗時は `docker compose logs` をワークフロー出力に流す。
 
 ### 権限・セキュリティ

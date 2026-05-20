@@ -18,15 +18,15 @@
                               +- Apache が REMOTE_USER を X-Remote-User として転送
 ```
 
-Apache 側の最小設定例 (参考、本リポジトリでは管理しない):
+Apache 側の最小設定例 (参考、本リポジトリでは管理しない)。アプリは `basePath: '/example'` で動くので、Apache は `/example/*` を **書き換えずそのまま** 転送する:
 
 ```apache
-<Location />
+<Location /example>
     AuthType openid-connect
     Require valid-user
     RequestHeader set X-Remote-User %{REMOTE_USER}s
-    ProxyPass http://localhost:3000/
-    ProxyPassReverse http://localhost:3000/
+    ProxyPass http://localhost:3000/example
+    ProxyPassReverse http://localhost:3000/example
 </Location>
 ```
 
@@ -61,10 +61,11 @@ export async function getCurrentUser(): Promise<CurrentUser>;
 
 | ケース | 期待結果 |
 |---|---|
-| `MOCK_MODE=1` で起動し `/` にアクセス | ヘッダー右に「ユーザー: dummy-user」 |
-| `MOCK_MODE` 未設定で curl `-H "X-Remote-User: alice" http://localhost:3000/` | ヘッダー右に「ユーザー: alice」 |
+| `MOCK_MODE=1` で起動し `/example/` にアクセス | ヘッダー右に「ユーザー: dummy-user」 |
+| `MOCK_MODE` 未設定で curl `-H "X-Remote-User: alice" http://localhost:3000/example/` | ヘッダー右に「ユーザー: alice」 |
 | `MOCK_MODE` 未設定でヘッダー無し | 「ユーザー: (不明)」 |
 
 ## 変更履歴
 
 - 2026-05-20 初版作成
+- 2026-05-20 basePath `/example` 反映に伴い Apache 設定例と URL を更新

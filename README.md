@@ -74,6 +74,8 @@ Copy-Item .env.example .env.local
 pnpm dev
 ```
 
+アクセス URL: `http://localhost:3000/example/` (basePath が `/example` のため、ルート `/` は 404 になり `/example/` にリダイレクトされる)。
+
 - ヘッダー右に「ユーザー: dummy-user」と表示される
 - ホーム画面の SYSDATE はダミー値 (`2026-05-20T12:00:00.000Z (mock)`)
 - Oracle に接続を試みないため Instant Client 未設定でも動く
@@ -97,7 +99,7 @@ pnpm dev
 `X-Remote-User` を付けて動作確認:
 
 ```powershell
-curl http://localhost:3000/ -Headers @{ 'X-Remote-User' = 'alice' }
+curl http://localhost:3000/example/ -Headers @{ 'X-Remote-User' = 'alice' }
 ```
 
 → ヘッダー右に「ユーザー: alice」が表示されること。
@@ -106,13 +108,15 @@ curl http://localhost:3000/ -Headers @{ 'X-Remote-User' = 'alice' }
 
 ## Apache + mod_auth_openidc 設定例 (参考)
 
+アプリは `basePath: '/example'` で動くため、Apache 側も `/example/*` をプロキシし、URL は **書き換えずそのまま** 転送する。
+
 ```apache
-<Location />
+<Location /example>
     AuthType openid-connect
     Require valid-user
     RequestHeader set X-Remote-User %{REMOTE_USER}s
-    ProxyPass http://localhost:3000/
-    ProxyPassReverse http://localhost:3000/
+    ProxyPass http://localhost:3000/example
+    ProxyPassReverse http://localhost:3000/example
 </Location>
 
 # クライアントが偽の X-Remote-User を送らないよう無条件で剥がす
