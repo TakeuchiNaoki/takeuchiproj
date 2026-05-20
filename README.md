@@ -49,9 +49,14 @@
 
 ## セットアップ
 
+パッケージマネージャは **pnpm** を使う (Node.js 20+ + corepack 同梱)。`package.json` の `packageManager` フィールドで pnpm のバージョンを固定している。
+
 ```powershell
-# 1. 依存インストール
-npm install
+# 0. corepack で pnpm を有効化 (初回のみ)
+corepack enable
+
+# 1. 依存インストール (pnpm-lock.yaml が生成される — コミットすること)
+pnpm install
 
 # 2. 環境変数ファイル作成
 Copy-Item .env.example .env.local
@@ -66,7 +71,7 @@ Copy-Item .env.example .env.local
 `.env.local` に `MOCK_MODE=1` がある状態で:
 
 ```powershell
-npm run dev
+pnpm dev
 ```
 
 - ヘッダー右に「ユーザー: dummy-user」と表示される
@@ -86,7 +91,7 @@ ORACLE_CLIENT_LIB_DIR=C:\Oracle\product\19.0.0\client64\bin  # Windows ローカ
 ```
 
 ```powershell
-npm run dev
+pnpm dev
 ```
 
 `X-Remote-User` を付けて動作確認:
@@ -126,11 +131,41 @@ RequestHeader unset X-Remote-User early
 
 | コマンド | 内容 |
 |---|---|
-| `npm run dev` | 開発サーバ起動 (`http://localhost:3000`) |
-| `npm run build` | 本番ビルド |
-| `npm run start` | 本番ビルドの起動 |
-| `npm run lint` | Lint |
-| `npm run typecheck` | 型チェック (tsc --noEmit) |
+| `pnpm dev` | 開発サーバ起動 (`http://localhost:3000`) |
+| `pnpm build` | 本番ビルド |
+| `pnpm start` | 本番ビルドの起動 |
+| `pnpm lint` | Lint |
+| `pnpm typecheck` | 型チェック (tsc --noEmit) |
+
+## デプロイ (release ブランチ + self-hosted runner)
+
+`main` を統合ブランチ、`release` を本番リリースブランチとして運用する。`main` -> `release` の PR を merge すると、GitHub Actions の [.github/workflows/release-deploy.yml](.github/workflows/release-deploy.yml) が `[self-hosted, example]` runner で起動し、Docker コンテナを `docker compose up -d --build` で差し替える。
+
+### 構成
+
+- `Dockerfile` — マルチステージ。`oracle-base` ステージで Oracle Instant Client Basic 21.13 を `/opt/oracle/instantclient` に同梱し、`runner` ステージで Next.js standalone build を起動
+- `compose.yml` — `127.0.0.1:3000` でのみ公開 (Apache 前段想定)。`env_file: /opt/example/.env.production` を参照
+- `.github/workflows/release-deploy.yml` — `push: release` でトリガー、`workflow_dispatch` で手動再実行可
+
+### Runner ホストの事前準備
+
+1. Docker / `docker compose` (v2) インストール
+2. self-hosted runner を Repository or Org settings から登録し、ラベル `example` を付与
+3. `/opt/example/.env.production` を root 所有 / `chmod 600` で配置。テンプレートは [docs/specifications/deployment.md](docs/specifications/deployment.md) §3
+4. runner サービスを systemd 等で常駐起動
+
+### release ブランチの初回作成手順
+
+このリポジトリには `release` ブランチがまだ存在しない。runner と `.env.production` の準備完了後、以下で作成する:
+
+```bash
+git checkout main
+git pull
+git checkout -b release
+git push -u origin release  # ← この push で初回 workflow が起動する
+```
+
+詳細・トラブルシュート・ロールバック手順は [docs/specifications/deployment.md](docs/specifications/deployment.md) を参照。
 
 ## ワークフロー
 

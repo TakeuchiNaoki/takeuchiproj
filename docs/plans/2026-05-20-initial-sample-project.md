@@ -51,11 +51,11 @@ CLAUDE.md および nextjs-to-oracle.md に記載のチーム標準構成 (Next.
 - [ ] `MOCK_MODE` 未設定 (本番想定) では `X-Remote-User` ヘッダからユーザー名を読む
 - [ ] ホーム画面に Oracle 由来の SYSDATE が表示される (MOCK モード時はダミー文字列)
 - [ ] 商品一覧画面が静的ダミーデータで表示される
-- [ ] README に `npm install` から `npm run dev` までの手順がある
+- [ ] README に `pnpm install` から `pnpm dev` までの手順がある
 - [ ] feature ブランチに作業記録が含まれた状態でコミット済み
 
 ## 想定されるリスク
 
-- ローカルマシンに Node.js が無いため `npm install` の動作確認は実機で行えない。型エラーやパッケージ整合性はファイル記述レベルでのレビューに留まる
+- ローカルマシンに Node.js が無いため `pnpm install` の動作確認は実機で行えない。型エラーやパッケージ整合性はファイル記述レベルでのレビューに留まる
 - Oracle Instant Client の実機検証も行わない (CLAUDE.md / nextjs-to-oracle.md の既知構成を踏襲)
 - `MOCK_MODE` 環境変数名は実プロジェクトの `AMI_MOCK_USER_DATA` と命名が異なる。サンプル汎用化のため意図的に揃えていないことを README に明記する
