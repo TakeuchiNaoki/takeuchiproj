@@ -1,0 +1,46 @@
+name: Deploy on release
+
+on:
+  push:
+    branches: [release]
+  workflow_dispatch:
+
+# 同一ブランチ上のデプロイは直列化。進行中のデプロイは中断しない (中途半端な状態を避ける)。
+concurrency:
+  group: release-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, example]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show docker version
+        run: |
+          docker version
+          docker compose version
+
+      - name: Build & start container
+        run: docker compose up -d --build
+
+      - name: Health check
+        run: |
+          set -e
+          for i in 1 2 3 4 5; do
+            sleep 3
+            if curl -fsS http://127.0.0.1:3000/ > /dev/null; then
+              echo "Healthy (attempt $i)"
+              exit 0
+            fi
+            echo "Not yet healthy (attempt $i)"
+          done
+          echo "Health check failed; dumping container logs"
+          docker compose logs --tail=200
+          exit 1
+
+      - name: Prune dangling images
+        if: success()
+        run: docker image prune -f

@@ -1,0 +1,17 @@
+services:
+  web:
+    container_name: example-web
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: example-web:latest
+    restart: unless-stopped
+    ports:
+      # 外部公開は Apache (mod_auth_openidc) リバースプロキシ経由を前提とし、
+      # コンテナのポートは loopback でのみ晒す。
+      - "127.0.0.1:3000:3000"
+    env_file:
+      # runner ホスト上に事前配置する。詳細は docs/specifications/deployment.md を参照。
+      - /opt/example/.env.production
+    environment:
+      NODE_ENV: production
