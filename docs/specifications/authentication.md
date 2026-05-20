@@ -65,7 +65,31 @@ export async function getCurrentUser(): Promise<CurrentUser>;
 | `MOCK_MODE` 未設定で curl `-H "X-Remote-User: alice" http://localhost:3000/example/` | ヘッダー右に「ユーザー: alice」 |
 | `MOCK_MODE` 未設定でヘッダー無し | 「ユーザー: (不明)」 |
 
+## 6. CSRF 対策
+
+### 現状
+
+本サンプルは全エンドポイントが GET (副作用なし) のため CSRF の被害は原理的に生じない。明示的な CSRF 対策は実装していない。
+
+### 将来 state 変更処理を追加する場合の方針
+
+Apache + mod_auth_openidc の OIDC セッション Cookie はクロスオリジンでもブラウザが自動送信するため、攻撃者ページから誘発されたリクエストでも Apache は認証通過とみなして `X-Remote-User` を Next.js に転送する。**POST 等を追加した瞬間に CSRF 脆弱性が顕在化する** ため、以下のいずれかを必ず取る:
+
+| 選択肢 | 内容 | 備考 |
+|---|---|---|
+| Server Actions に揃える | Next.js の Server Actions は `Origin` / `Host` ヘッダ検証が組み込みで入っている (Next.js 14+) | 推奨。Route Handler で POST を書かずに済むなら最も安全 |
+| Origin / Sec-Fetch-Site 検証 | Route Handler で `request.headers.get('origin')` を自ドメイン allowlist と照合。`Sec-Fetch-Site: same-origin` 以外を拒否 | Route Handler を残す場合の最低ライン |
+| CSRF Token | Synchronizer Token / Double-Submit Cookie。`next-csrf` 等のライブラリ、または自前 | API クライアント (fetch) 側にも token 送信実装が必要 |
+| Cookie SameSite | Apache 側で `OIDCCookieSameSite Strict` を設定 | 単独では不十分 (古いブラウザ・特殊ケース) だが他と組み合わせると強い |
+
+### 必須ルール
+
+- GET エンドポイントには副作用を持たせない (削除や更新を GET で行わない)
+- 認証セッション Cookie には可能な限り `SameSite=Lax` 以上 / `Secure` / `HttpOnly` を設定する (Apache 側の責務)
+- 新規エンドポイント追加時、CSRF 観点のレビューを必ず通す (`claude.md` の「セキュリティ対策」セクションに準拠)
+
 ## 変更履歴
 
 - 2026-05-20 初版作成
 - 2026-05-20 basePath `/example` 反映に伴い Apache 設定例と URL を更新
+- 2026-05-21 §6 CSRF 対策を追記 (現状の評価 + 将来の選択肢)
