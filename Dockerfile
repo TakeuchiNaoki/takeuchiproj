@@ -36,8 +36,15 @@ WORKDIR /app
 # ============================================================
 FROM oracle-base AS deps
 
-COPY package.json pnpm-lock.yaml ./
-RUN pnpm install --frozen-lockfile
+COPY package.json pnpm-lock.yaml* ./
+# pnpm-lock.yaml がコミットされていれば --frozen-lockfile で再現性を担保。
+# 未コミットの場合は通常の pnpm install にフォールバック (サンプル初動向けの暫定動作)。
+RUN if [ -f pnpm-lock.yaml ]; then \
+      pnpm install --frozen-lockfile; \
+    else \
+      echo "[WARN] pnpm-lock.yaml not found; running pnpm install without --frozen-lockfile" 1>&2; \
+      pnpm install; \
+    fi
 
 # ============================================================
 # Stage 3: builder — Next.js build (standalone)
