@@ -36,7 +36,7 @@ WORKDIR /app
 # ============================================================
 FROM oracle-base AS deps
 
-COPY package.json pnpm-lock.yaml* ./
+COPY package.json pnpm-lock.yaml* .npmrc* ./
 # pnpm-lock.yaml がコミットされていれば --frozen-lockfile で再現性を担保。
 # 未コミットの場合は通常の pnpm install にフォールバック (サンプル初動向けの暫定動作)。
 RUN if [ -f pnpm-lock.yaml ]; then \
