@@ -37,13 +37,17 @@ WORKDIR /app
 FROM oracle-base AS deps
 
 COPY package.json pnpm-lock.yaml* .npmrc* ./
+# pnpm 10+ は postinstall を既定で実行せず ERR_PNPM_IGNORED_BUILDS で
+# 非ゼロ終了するため、CI では --ignore-scripts で明示的にスキップする。
+# oracledb / sharp の native binding は npm パッケージに .node ファイルとして
+# 同梱されているので、install スクリプトを実行しなくても機能上は問題ない。
 # pnpm-lock.yaml がコミットされていれば --frozen-lockfile で再現性を担保。
-# 未コミットの場合は通常の pnpm install にフォールバック (サンプル初動向けの暫定動作)。
+# 未コミットの場合は通常の pnpm install にフォールバック。
 RUN if [ -f pnpm-lock.yaml ]; then \
-      pnpm install --frozen-lockfile; \
+      pnpm install --frozen-lockfile --ignore-scripts; \
     else \
       echo "[WARN] pnpm-lock.yaml not found; running pnpm install without --frozen-lockfile" 1>&2; \
-      pnpm install; \
+      pnpm install --ignore-scripts; \
     fi
 
 # ============================================================
