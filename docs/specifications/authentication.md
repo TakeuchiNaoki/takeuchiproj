@@ -35,21 +35,24 @@ Apache 側の最小設定例 (参考、本リポジトリでは管理しない)�
 ## 3. Next.js 側の実装 (`src/lib/auth.ts`)
 
 ```ts
-export type CurrentUser = { username: string };
+export type CurrentUser = { username: string; displayName: string | null };
 
 export async function getCurrentUser(): Promise<CurrentUser>;
 ```
 
 ### 振る舞い
 
-| 条件 | 戻り値 |
-|---|---|
-| `MOCK_MODE=1` | `{ username: 'dummy-user' }` |
-| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり | `{ username: ヘッダ値 }` |
-| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダ無し | `{ username: '(不明)' }` |
+| 条件 | username | displayName |
+|---|---|---|
+| `MOCK_MODE=1` | `'dummy-user'` | `'ダミー ユーザ'` (固定) |
+| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり、DB に該当行あり | ヘッダ値 | `GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO.SHIMEI_KANJI` |
+| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり、DB に該当行無し or Oracle 失敗 | ヘッダ値 | `null` |
+| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダ無し | `'(不明)'` | `null` |
 
-- `headers()` (next/headers) は Server Component / Route Handler から呼ぶ前提。
-- ヘッダ名は HTTP 仕様上ケースインセンシティブだが、`headers().get('x-remote-user')` のように小文字で取得する (Next.js / Node の標準動作)。
+- `headers()` (next/headers) は Server Component / Route Handler から呼ぶ前提
+- ヘッダ名は HTTP 仕様上ケースインセンシティブだが、`headers().get('x-remote-user')` のように小文字で取得する (Next.js / Node の標準動作)
+- 氏名取得は `src/lib/oracle.ts` の `getUserDisplayName(username)` に委譲する。詳細クエリは [`docs/database/sample-query.md`](../database/sample-query.md) Q-02 を参照
+- 氏名取得失敗時はログに `console.warn` を出すが、UI は落とさず username のみで描画する (graceful degradation)
 
 ## 4. セキュリティ上の注意
 
@@ -93,3 +96,4 @@ Apache + mod_auth_openidc の OIDC セッション Cookie はクロスオリジ�
 - 2026-05-20 初版作成
 - 2026-05-20 basePath `/example` 反映に伴い Apache 設定例と URL を更新
 - 2026-05-21 §6 CSRF 対策を追記 (現状の評価 + 将来の選択肢)
+- 2026-05-21 §3 `CurrentUser` に `displayName` を追加 (GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO から取得)

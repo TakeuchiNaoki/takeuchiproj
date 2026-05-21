@@ -26,7 +26,7 @@
 |---|---|---|
 | 左 | 「サンプルシステム」(固定文字列) | システム名。将来 i18n する場合は `env` から差し替え可能にする想定 |
 | 中央 | メニュー: `ホーム` (`/`), `商品一覧` (`/products`) | Next.js `<Link>` で遷移。アクティブなパスは強調表示。`basePath: '/example'` が設定されているため、実 URL は `/example/`, `/example/products` だが、コード上は `/`, `/products` で書く (Next.js が自動でプレフィックス付与) |
-| 右 | `ユーザー: <username>` | `getCurrentUser()` の戻り値を Server Component で取得して埋め込む |
+| 右 | `ユーザー: <username>（<displayName>）` (氏名取得できた場合)。氏名なしなら `ユーザー: <username>` のみ | `getCurrentUser()` の戻り値 (`{ username, displayName }`) を Server Component で取得して埋め込む。括弧は **全角** |
 
 ### スタイリング
 
@@ -56,3 +56,4 @@
 
 - 2026-05-20 初版作成
 - 2026-05-20 `basePath: '/example'` の挙動 (Link が自動でプレフィックス付与) を追記
+- 2026-05-21 ヘッダー右の氏名併記 (`ユーザー: username（氏名）`) を仕様に反映

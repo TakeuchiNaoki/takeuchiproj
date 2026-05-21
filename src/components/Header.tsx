@@ -15,7 +15,11 @@ export default async function Header() {
         <HeaderNav />
 
         <div className="text-sm">
-          ユーザー: <span className="font-medium">{user.username}</span>
+          ユーザー:{' '}
+          <span className="font-medium">
+            {user.username}
+            {user.displayName ? `（${user.displayName}）` : ''}
+          </span>
         </div>
       </div>
     </header>

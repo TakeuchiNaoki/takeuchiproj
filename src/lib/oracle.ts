@@ -3,6 +3,7 @@ import { isMockMode, oracleClientLibCandidates, oracleConfig } from './env';
 
 type OracleDB = typeof import('oracledb');
 type Pool = import('oracledb').Pool;
+type Connection = import('oracledb').Connection;
 
 const GLOBAL_POOL_KEY = '__example_oracle_pool';
 const GLOBAL_THICK_KEY = '__example_oracle_thick_initialized';
@@ -15,58 +16,48 @@ type GlobalCache = {
 const globalCache = globalThis as unknown as GlobalCache;
 
 const MOCK_SYSDATE = '2026-05-20T12:00:00.000Z (mock)';
+const MOCK_DISPLAY_NAME = 'ダミー ユーザ';
 
 export type SysdateResult = { sysdate: string | null; error?: string };
 
 export async function getSysdate(): Promise<SysdateResult> {
   if (isMockMode()) return { sysdate: MOCK_SYSDATE };
 
-  let oracledb: OracleDB;
-  try {
-    oracledb = (await import('oracledb')).default;
-  } catch (e) {
-    console.warn('[oracledb] module import failed:', e);
-    return { sysdate: null, error: 'oracledb module not available' };
-  }
+  return withConnection(
+    async (oracledb, conn) => {
+      const result = await conn.execute<{ SYSDATE: Date }>(
+        'SELECT SYSDATE FROM DUAL',
+        [],
+        { outFormat: oracledb.OUT_FORMAT_OBJECT },
+      );
+      const row = result.rows?.[0];
+      if (!row) return { sysdate: null, error: 'no row returned' };
+      return { sysdate: row.SYSDATE.toISOString() };
+    },
+    (error) => ({ sysdate: null, error }),
+  );
+}
 
-  try {
-    ensureThickMode(oracledb);
-  } catch (e) {
-    console.warn('[oracledb] thick mode init failed:', e);
-    return { sysdate: null, error: 'oracle thick mode init failed' };
-  }
+/**
+ * X-Remote-User の username (ACCOUNT) を GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO に
+ * 引いて SHIMEI_KANJI を返す。該当無し・接続失敗時は null。
+ */
+export async function getUserDisplayName(username: string): Promise<string | null> {
+  if (isMockMode()) return MOCK_DISPLAY_NAME;
+  if (!username) return null;
 
-  let pool: Pool;
-  try {
-    pool = await ensurePool(oracledb);
-  } catch (e) {
-    console.warn('[oracledb] pool create failed:', e);
-    return { sysdate: null, error: 'oracle pool unavailable' };
-  }
-
-  let conn;
-  try {
-    conn = await pool.getConnection();
-    const result = await conn.execute<{ SYSDATE: Date }>(
-      'SELECT SYSDATE FROM DUAL',
-      [],
-      { outFormat: oracledb.OUT_FORMAT_OBJECT },
-    );
-    const row = result.rows?.[0];
-    if (!row) return { sysdate: null, error: 'no row returned' };
-    return { sysdate: row.SYSDATE.toISOString() };
-  } catch (e) {
-    console.warn('[oracledb] query failed:', e);
-    return { sysdate: null, error: 'query failed' };
-  } finally {
-    if (conn) {
-      try {
-        await conn.close();
-      } catch {
-        // ignore
-      }
-    }
-  }
+  return withConnection(
+    async (oracledb, conn) => {
+      const result = await conn.execute<{ SHIMEI_KANJI: string | null }>(
+        'SELECT SHIMEI_KANJI FROM GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO WHERE ACCOUNT = :account AND ROWNUM = 1',
+        { account: username },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT },
+      );
+      const row = result.rows?.[0];
+      return row?.SHIMEI_KANJI ?? null;
+    },
+    () => null,
+  );
 }
 
 function ensureThickMode(oracledb: OracleDB): void {
@@ -102,6 +93,51 @@ function containsOracleClientLib(dir: string): boolean {
     );
   } catch {
     return false;
+  }
+}
+
+async function withConnection<T>(
+  query: (oracledb: OracleDB, conn: Connection) => Promise<T>,
+  onError: (error: string) => T,
+): Promise<T> {
+  let oracledb: OracleDB;
+  try {
+    oracledb = (await import('oracledb')).default;
+  } catch (e) {
+    console.warn('[oracledb] module import failed:', e);
+    return onError('oracledb module not available');
+  }
+
+  try {
+    ensureThickMode(oracledb);
+  } catch (e) {
+    console.warn('[oracledb] thick mode init failed:', e);
+    return onError('oracle thick mode init failed');
+  }
+
+  let pool: Pool;
+  try {
+    pool = await ensurePool(oracledb);
+  } catch (e) {
+    console.warn('[oracledb] pool create failed:', e);
+    return onError('oracle pool unavailable');
+  }
+
+  let conn: Connection | undefined;
+  try {
+    conn = await pool.getConnection();
+    return await query(oracledb, conn);
+  } catch (e) {
+    console.warn('[oracledb] query failed:', e);
+    return onError('query failed');
+  } finally {
+    if (conn) {
+      try {
+        await conn.close();
+      } catch {
+        // ignore
+      }
+    }
   }
 }
 
