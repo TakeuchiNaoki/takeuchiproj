@@ -40,28 +40,53 @@ export async function getSysdate(): Promise<SysdateResult> {
 
 /**
  * X-Remote-User の username (アカウント名) を ISS.ACCOUNT_T で KOJIN_CD に変換し、
- * JINJISYS.KYOSYOKUIN_V から KJN_KANJI (氏名) を返す。該当無し・接続失敗時は null。
+ * 教職員 (JINJISYS.KYOSYOKUIN_V) を優先で引き、無ければ学生 (GAKUMUSYS.TS01_GAKUSEI
+ * + TS02_PERSONAL) を引いて氏名を返す。該当無し・接続失敗時は null。
+ *
+ * 学生側経路は AC_KOJIN_CD == TS01_GAKUSEKI_NO の前提に依存 (どちらも 7 桁)。
  */
 export async function getUserDisplayName(username: string): Promise<string | null> {
   if (isMockMode()) return MOCK_DISPLAY_NAME;
   if (!username) return null;
 
-  return withConnection(
-    async (oracledb, conn) => {
-      const result = await conn.execute<{ KJN_KANJI: string | null }>(
-        `SELECT k.KJN_KANJI
+  return withConnection(async (oracledb, conn) => {
+    const opts = { outFormat: oracledb.OUT_FORMAT_OBJECT };
+
+    // 1. 教職員
+    try {
+      const staff = await conn.execute<{ NAME: string | null }>(
+        `SELECT k.KJN_KANJI AS NAME
            FROM ISS.ACCOUNT_T a
            JOIN JINJISYS.KYOSYOKUIN_V k ON k.KJN_CD = a.AC_KOJIN_CD
           WHERE a.AC_ACCOUNT = :account
             AND ROWNUM = 1`,
         { account: username },
-        { outFormat: oracledb.OUT_FORMAT_OBJECT },
+        opts,
       );
-      const row = result.rows?.[0];
-      return row?.KJN_KANJI ?? null;
-    },
-    () => null,
-  );
+      const name = staff.rows?.[0]?.NAME;
+      if (name) return name;
+    } catch (e) {
+      console.warn('[oracledb] staff name lookup failed:', e);
+    }
+
+    // 2. 学生 (フォールバック)
+    try {
+      const student = await conn.execute<{ NAME: string | null }>(
+        `SELECT p.TS02_SHIMEI_KANJI AS NAME
+           FROM ISS.ACCOUNT_T a
+           JOIN GAKUMUSYS.TS01_GAKUSEI g ON g.TS01_GAKUSEKI_NO = a.AC_KOJIN_CD
+           JOIN GAKUMUSYS.TS02_PERSONAL p ON p.TS02_PERSONAL_ID = g.TS01_PERSONAL_ID
+          WHERE a.AC_ACCOUNT = :account
+            AND ROWNUM = 1`,
+        { account: username },
+        opts,
+      );
+      return student.rows?.[0]?.NAME ?? null;
+    } catch (e) {
+      console.warn('[oracledb] student name lookup failed:', e);
+      return null;
+    }
+  }, () => null);
 }
 
 function ensureThickMode(oracledb: OracleDB): void {
