@@ -39,8 +39,8 @@ export async function getSysdate(): Promise<SysdateResult> {
 }
 
 /**
- * X-Remote-User の username (ACCOUNT) を GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO に
- * 引いて SHIMEI_KANJI を返す。該当無し・接続失敗時は null。
+ * X-Remote-User の username (アカウント名) を ISS.ACCOUNT_T で KOJIN_CD に変換し、
+ * JINJISYS.KYOSYOKUIN_V から KJN_KANJI (氏名) を返す。該当無し・接続失敗時は null。
  */
 export async function getUserDisplayName(username: string): Promise<string | null> {
   if (isMockMode()) return MOCK_DISPLAY_NAME;
@@ -48,13 +48,17 @@ export async function getUserDisplayName(username: string): Promise<string | nul
 
   return withConnection(
     async (oracledb, conn) => {
-      const result = await conn.execute<{ SHIMEI_KANJI: string | null }>(
-        'SELECT SHIMEI_KANJI FROM GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO WHERE ACCOUNT = :account AND ROWNUM = 1',
+      const result = await conn.execute<{ KJN_KANJI: string | null }>(
+        `SELECT k.KJN_KANJI
+           FROM ISS.ACCOUNT_T a
+           JOIN JINJISYS.KYOSYOKUIN_V k ON k.KJN_CD = a.AC_KOJIN_CD
+          WHERE a.AC_ACCOUNT = :account
+            AND ROWNUM = 1`,
         { account: username },
         { outFormat: oracledb.OUT_FORMAT_OBJECT },
       );
       const row = result.rows?.[0];
-      return row?.SHIMEI_KANJI ?? null;
+      return row?.KJN_KANJI ?? null;
     },
     () => null,
   );
