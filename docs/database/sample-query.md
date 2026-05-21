@@ -9,7 +9,7 @@
 |---|---|---|---|
 | `DUAL` | システム表 | (sys) | Oracle 標準のダミー 1 行表 |
 | `ACCOUNT_T` | テーブル | `ISS` (ISSDB0) | アカウント↔個人/学籍コード対応。`AC_ACCOUNT` → `AC_KOJIN_CD` (教職員: 教職員番号 / 学生: 学籍番号として解釈)。詳細は [`JINJISYS.md`](../../JINJISYS.md) の §ISS.ACCOUNT_T |
-| `KYOSYOKUIN_V` | ビュー | `JINJISYS` (ISSDB0) | 教職員ビュー。`KJN_CD` をキーに `KJN_KANJI` (通称優先の漢字氏名) を取得 |
+| `VW_KOJIN_M` | ビュー | `JINJISYS` (ISSDB0) | 個人マスタ参照ビュー。`KJN_CD` をキーに `KJN_KANJI` (内部で `nvl(KJN_TUSYO, kjn_kanji)` 解決済み、通称優先) を取得 |
 | `TS01_GAKUSEI` | テーブル | `GAKUMUSYS` (ISSDB0) | 学籍。`TS01_GAKUSEKI_NO` をキーに `TS01_PERSONAL_ID` を取得 |
 | `TS02_PERSONAL` | テーブル | `GAKUMUSYS` (ISSDB0) | パーソナル。`TS02_PERSONAL_ID` をキーに `TS02_SHIMEI_KANJI` (漢字氏名) を取得 |
 
@@ -43,13 +43,13 @@ SELECT SYSDATE FROM DUAL
 ```sql
 SELECT k.KJN_KANJI AS NAME
   FROM ISS.ACCOUNT_T a
-  JOIN JINJISYS.KYOSYOKUIN_V k ON k.KJN_CD = a.AC_KOJIN_CD
+  JOIN JINJISYS.VW_KOJIN_M k ON k.KJN_CD = a.AC_KOJIN_CD
  WHERE a.AC_ACCOUNT = :account
    AND ROWNUM = 1
 ```
 
-経路: `X-Remote-User` → `AC_ACCOUNT` → `AC_KOJIN_CD` (= 教職員番号 / KJN_CD) → `KYOSYOKUIN_V.KJN_KANJI`。
-`KYOSYOKUIN_V` は通称優先の解決済み氏名を返す (DDL: `nvl(kjn_tusyo, kjn_kanji)`)。
+経路: `X-Remote-User` → `AC_ACCOUNT` → `AC_KOJIN_CD` (= 教職員番号 / KJN_CD) → `VW_KOJIN_M.KJN_KANJI`。
+`VW_KOJIN_M` は通称優先の解決済み氏名を返す (DDL: `nvl(KJN_TUSYO, kjn_kanji) kjn_kanji`)。
 
 #### Q-02b 学生 (2 段目フォールバック)
 
@@ -86,7 +86,7 @@ SELECT p.TS02_SHIMEI_KANJI AS NAME
 - 接続ユーザーが以下に SELECT 権限を持つこと
   - `DUAL` (既定)
   - `ISS.ACCOUNT_T`
-  - `JINJISYS.KYOSYOKUIN_V` (教職員氏名取得用)
+  - `JINJISYS.VW_KOJIN_M` (教職員氏名取得用)
   - `GAKUMUSYS.TS01_GAKUSEI` (学生氏名取得用)
   - `GAKUMUSYS.TS02_PERSONAL` (学生氏名取得用)
 
@@ -107,3 +107,4 @@ SELECT p.TS02_SHIMEI_KANJI AS NAME
 - 2026-05-21 Q-02 (氏名取得) を追加。`GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO` を利用
 - 2026-05-21 Q-02 を `ISS.ACCOUNT_T` + `JINJISYS.KYOSYOKUIN_V` の JOIN 経路に変更 (ORA-00942 対策)
 - 2026-05-21 Q-02 を 2 段構成に分割: Q-02a (教職員、JINJISYS) → Q-02b (学生、GAKUMUSYS.TS01_GAKUSEI + TS02_PERSONAL)
+- 2026-05-21 Q-02a の参照を `JINJISYS.KYOSYOKUIN_V` → `JINJISYS.VW_KOJIN_M` に変更 (KYOSYOKUIN_V への SELECT 権限が無く ORA-00942 が再発したため)

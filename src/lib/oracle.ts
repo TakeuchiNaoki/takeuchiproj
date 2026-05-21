@@ -40,10 +40,11 @@ export async function getSysdate(): Promise<SysdateResult> {
 
 /**
  * X-Remote-User の username (アカウント名) を ISS.ACCOUNT_T で KOJIN_CD に変換し、
- * 教職員 (JINJISYS.KYOSYOKUIN_V) を優先で引き、無ければ学生 (GAKUMUSYS.TS01_GAKUSEI
+ * 教職員 (JINJISYS.VW_KOJIN_M) を優先で引き、無ければ学生 (GAKUMUSYS.TS01_GAKUSEI
  * + TS02_PERSONAL) を引いて氏名を返す。該当無し・接続失敗時は null。
  *
  * 学生側経路は AC_KOJIN_CD == TS01_GAKUSEKI_NO の前提に依存 (どちらも 7 桁)。
+ * VW_KOJIN_M.KJN_KANJI は内部で nvl(KJN_TUSYO, kjn_kanji) 解決済み (通称優先)。
  */
 export async function getUserDisplayName(username: string): Promise<string | null> {
   if (isMockMode()) return MOCK_DISPLAY_NAME;
@@ -57,7 +58,7 @@ export async function getUserDisplayName(username: string): Promise<string | nul
       const staff = await conn.execute<{ NAME: string | null }>(
         `SELECT k.KJN_KANJI AS NAME
            FROM ISS.ACCOUNT_T a
-           JOIN JINJISYS.KYOSYOKUIN_V k ON k.KJN_CD = a.AC_KOJIN_CD
+           JOIN JINJISYS.VW_KOJIN_M k ON k.KJN_CD = a.AC_KOJIN_CD
           WHERE a.AC_ACCOUNT = :account
             AND ROWNUM = 1`,
         { account: username },
