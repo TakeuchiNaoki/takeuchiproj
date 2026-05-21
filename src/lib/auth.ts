@@ -10,13 +10,20 @@ export async function getCurrentUser(): Promise<CurrentUser> {
   }
 
   const h = await headers();
-  const remoteUser = h.get('x-remote-user');
-  const username = remoteUser && remoteUser.length > 0 ? remoteUser : '(不明)';
+  // OIDC IdP によっては `alice@example.com` の形で渡るので @ 以降を落とす。
+  // ISS.ACCOUNT_T.AC_ACCOUNT は @ 無しのアカウント名で登録されている前提。
+  const username = normalizeAccount(h.get('x-remote-user'));
 
-  if (!remoteUser) {
+  if (username === '(不明)') {
     return { username, displayName: null };
   }
 
-  const displayName = await getUserDisplayName(remoteUser);
+  const displayName = await getUserDisplayName(username);
   return { username, displayName };
+}
+
+function normalizeAccount(raw: string | null): string {
+  const trimmed = raw?.trim() ?? '';
+  const local = trimmed.split('@')[0];
+  return local.length > 0 ? local : '(不明)';
 }

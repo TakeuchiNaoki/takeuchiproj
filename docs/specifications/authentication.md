@@ -40,14 +40,28 @@ export type CurrentUser = { username: string; displayName: string | null };
 export async function getCurrentUser(): Promise<CurrentUser>;
 ```
 
+### username の正規化
+
+`X-Remote-User` の生値は IdP の `OIDCRemoteUserClaim` 設定によって `alice` の形にも `alice@example.com` の形にもなる。一方 DB 側 (`ISS.ACCOUNT_T.AC_ACCOUNT`) は `@` 無しのアカウント名で登録されている。
+
+そのため `getCurrentUser` 内で **`@` より前の部分のみ** を抽出してから username として扱う:
+
+```
+alice@example.com  → alice
+alice              → alice
+"" or null         → '(不明)'
+```
+
+ヘッダー表示も DB 検索もこの正規化後の値を使う。
+
 ### 振る舞い
 
 | 条件 | username | displayName |
 |---|---|---|
 | `MOCK_MODE=1` | `'dummy-user'` | `'ダミー ユーザ'` (固定) |
-| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり、DB に該当行あり | ヘッダ値 | `GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO.SHIMEI_KANJI` |
-| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり、DB に該当行無し or Oracle 失敗 | ヘッダ値 | `null` |
-| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダ無し | `'(不明)'` | `null` |
+| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり、DB に該当行あり | 正規化したヘッダ値 (`@` 以降を除去) | `JINJISYS.VW_KOJIN_M.KJN_KANJI` (教職員) または `GAKUMUSYS.TS02_PERSONAL.TS02_SHIMEI_KANJI` (学生) |
+| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダあり、DB に該当行無し or Oracle 失敗 | 正規化したヘッダ値 | `null` |
+| `MOCK_MODE` 未設定 かつ `X-Remote-User` ヘッダ無し / 空 / `@xxx` のみ | `'(不明)'` | `null` |
 
 - `headers()` (next/headers) は Server Component / Route Handler から呼ぶ前提
 - ヘッダ名は HTTP 仕様上ケースインセンシティブだが、`headers().get('x-remote-user')` のように小文字で取得する (Next.js / Node の標準動作)
@@ -97,3 +111,4 @@ Apache + mod_auth_openidc の OIDC セッション Cookie はクロスオリジ�
 - 2026-05-20 basePath `/example` 反映に伴い Apache 設定例と URL を更新
 - 2026-05-21 §6 CSRF 対策を追記 (現状の評価 + 将来の選択肢)
 - 2026-05-21 §3 `CurrentUser` に `displayName` を追加 (GAKUMUSYS.VW_GAKUSEI_KYOSYOKUIN_INFO から取得)
+- 2026-05-21 §3 username 正規化を追記 (`@` 以降除去) + 振る舞い表に反映
