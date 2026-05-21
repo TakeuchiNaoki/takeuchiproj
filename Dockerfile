@@ -3,7 +3,7 @@
 # ============================================================
 # Stage 1: oracle-base — Node.js + Oracle Instant Client (Thick)
 # ============================================================
-FROM node:20-bookworm-slim AS oracle-base
+FROM node:22-bookworm-slim AS oracle-base
 
 ARG INSTANT_CLIENT_URL=https://download.oracle.com/otn_software/linux/instantclient/2113000/instantclient-basic-linux.x64-21.13.0.0.0dbru.zip
 
